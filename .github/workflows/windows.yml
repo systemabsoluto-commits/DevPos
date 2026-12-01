@@ -26,7 +26,7 @@ jobs:
       - name: Build frontend
         run: npm run build
       - name: Rust tests (SQLite, validations)
-        run: cargo test --manifest-path src-tauri/Cargo.toml
+        run: cargo test --manifest-path src-tauri/Cargo.toml -- --nocapture
       - name: Build Windows installer
         run: npx tauri build
       - uses: actions/upload-artifact@v4

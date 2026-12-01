@@ -631,6 +631,140 @@ mod tests {
         assert!(validate(&o).is_ok());
     }
 
+    /// Generador pseudoaleatorio fijo (LCG) para que la prueba sea reproducible.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 >> 33
+        }
+        fn range(&mut self, lo: i64, hi: i64) -> i64 {
+            lo + (self.next() % (hi - lo + 1) as u64) as i64
+        }
+    }
+
+    fn random_order(rng: &mut Rng, uuid: String, shift_id: i64) -> NewOrder {
+        let n_lines = rng.range(1, 6);
+        let lines: Vec<Line> = (0..n_lines)
+            .map(|i| Line {
+                item_id: format!("item{}", rng.range(1, 30)),
+                name: format!("Producto {}", rng.range(1, 30)),
+                qty: rng.range(1, 4),
+                base: rng.range(1, 40) * 25,
+                mods: (0..rng.range(0, 2))
+                    .map(|_| Mod { g: "Extra".into(), name: format!("Mod {i}"), price: rng.range(0, 3) * 50 })
+                    .collect(),
+                note: if rng.range(0, 5) == 0 { "sin cebolla".into() } else { String::new() },
+            })
+            .collect();
+        let subtotal: i64 = lines.iter().map(|l| l.qty * (l.base + l.mods.iter().map(|m| m.price).sum::<i64>())).sum();
+        let discount = if rng.range(0, 9) == 0 { subtotal / 10 } else { 0 };
+        let tax = (((subtotal - discount) as f64) * 9.583 / 100.0).round() as i64;
+        let total = subtotal - discount + tax;
+        let tip = if rng.range(0, 4) == 0 { rng.range(1, 5) * 100 } else { 0 };
+        let cash = rng.range(0, 2) > 0;
+        let due = total + tip;
+        let tendered = if cash { ((due + 499) / 500) * 500 } else { due };
+        NewOrder {
+            uuid,
+            shift_id,
+            customer: String::new(),
+            method: if cash { "cash".into() } else { "card".into() },
+            lines,
+            subtotal,
+            discount,
+            tax,
+            tip,
+            total,
+            tendered,
+            change: tendered - due,
+            tax_rate: 9.583,
+            discount_info: None,
+        }
+    }
+
+    /// Prueba de carga con la base en disco y las mismas opciones que en el truck
+    /// (WAL + synchronous=FULL). Verifica que nada se pierda ni se duplique y que los
+    /// totales leídos de la base cuadren al centavo con lo que se vendió.
+    #[test]
+    fn load_test_many_orders() {
+        let path = std::env::temp_dir().join(format!("devpos-load-{}.db", now_ms()));
+        let mut c = open(&path).unwrap();
+        let mut rng = Rng(42);
+        const SHIFTS: usize = 3;
+        const PER_SHIFT: usize = 2000;
+
+        let started = std::time::Instant::now();
+        let mut slowest = std::time::Duration::ZERO;
+        let (mut exp_total, mut exp_cash, mut exp_card, mut exp_tax, mut exp_tips, mut exp_lines) = (0i64, 0i64, 0i64, 0i64, 0i64, 0usize);
+        let mut voided = 0usize;
+        for s in 0..SHIFTS {
+            let shift = open_shift(&mut c, 10000).unwrap();
+            for i in 0..PER_SHIFT {
+                let o = random_order(&mut rng, format!("s{s}-o{i}"), shift.id);
+                let t0 = std::time::Instant::now();
+                let saved = create_order(&mut c, &o).unwrap();
+                slowest = slowest.max(t0.elapsed());
+                assert_eq!(saved.number, i as i64 + 1, "números consecutivos por turno");
+                // Reintento del mismo pedido (doble toque): no debe duplicarse.
+                if i % 97 == 0 {
+                    assert_eq!(create_order(&mut c, &o).unwrap().number, saved.number);
+                }
+                if i % 31 == 0 {
+                    void_order(&mut c, &o.uuid, "prueba").unwrap();
+                    voided += 1;
+                    continue;
+                }
+                exp_total += o.total;
+                exp_tax += o.tax;
+                exp_tips += o.tip;
+                exp_lines += o.lines.len();
+                if o.method == "cash" { exp_cash += o.total } else { exp_card += o.total }
+            }
+            if s < SHIFTS - 1 {
+                close_shift(&mut c, shift.id, 0, 0, &Value::Null).unwrap();
+            }
+        }
+        let elapsed = started.elapsed();
+        let n = SHIFTS * PER_SHIFT;
+
+        let t_read = std::time::Instant::now();
+        let all = orders_between(&c, 0, i64::MAX).unwrap();
+        let read_time = t_read.elapsed();
+        assert_eq!(all.len(), n, "ninguna orden perdida ni duplicada");
+        let live: Vec<&Order> = all.iter().filter(|o| o.voided_at.is_none()).collect();
+        assert_eq!(all.len() - live.len(), voided);
+        assert_eq!(live.iter().map(|o| o.total).sum::<i64>(), exp_total);
+        assert_eq!(live.iter().map(|o| o.tax).sum::<i64>(), exp_tax);
+        assert_eq!(live.iter().map(|o| o.tip).sum::<i64>(), exp_tips);
+        assert_eq!(live.iter().filter(|o| o.method == "cash").map(|o| o.total).sum::<i64>(), exp_cash);
+        assert_eq!(live.iter().filter(|o| o.method == "card").map(|o| o.total).sum::<i64>(), exp_card);
+        assert_eq!(live.iter().map(|o| o.lines.len()).sum::<usize>(), exp_lines);
+        for o in &all {
+            let sub: i64 = o.lines.iter().map(|l| l.qty * (l.base + l.mods.iter().map(|m| m.price).sum::<i64>())).sum();
+            assert_eq!(sub, o.subtotal, "los renglones guardados suman el subtotal");
+        }
+        for s in list_shifts(&c, 10).unwrap() {
+            let d = shift_data(&c, s.id).unwrap();
+            assert_eq!(d.orders.len(), PER_SHIFT);
+            let mut nums: Vec<i64> = d.orders.iter().map(|o| o.number).collect();
+            nums.sort();
+            assert_eq!(nums, (1..=PER_SHIFT as i64).collect::<Vec<_>>());
+        }
+
+        let per_order = elapsed / n as u32;
+        println!(
+            "CARGA: {n} ventas en {elapsed:?} ({per_order:?} por venta, la más lenta {slowest:?}); leer {n} órdenes: {read_time:?}"
+        );
+        // Un cajero no cobra más de una orden cada pocos segundos; 250 ms por venta sería inaceptable.
+        assert!(per_order < std::time::Duration::from_millis(250));
+
+        drop(c);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.to_string_lossy()));
+        }
+    }
+
     #[test]
     fn kv_roundtrip() {
         let c = mem();

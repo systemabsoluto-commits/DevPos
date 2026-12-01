@@ -19,6 +19,7 @@ export const top = {
       const v = b.dataset.view;
       if ((v === 'menu' || v === 'settings') && !app.unlocked) { askPin(() => { app.unlocked = true; app.view = v; render(); }); return; }
       if (v === 'order' || v === 'reports') app.unlocked = false;
+      app.ownerReports = false;
       app.view = v; render();
     });
     $('lang').addEventListener('click', e => {

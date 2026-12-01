@@ -29,3 +29,10 @@ export function summarize(orders, events = [], startCash = 0) {
     top: Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   };
 }
+
+/* Ventas agrupadas por día (fecha local), del más reciente al más antiguo. */
+export function byDay(orders, keyOf) {
+  const groups = {};
+  orders.forEach(o => { const k = keyOf(o.createdAt); (groups[k] = groups[k] || []).push(o); });
+  return Object.keys(groups).sort().reverse().map(day => ({ day, ...summarize(groups[day]) }));
+}

@@ -6,7 +6,7 @@ export const T = {
 
 const EXTRA = {
   es: {
-    ordersList: 'Órdenes del turno', shift: 'Turno', noShift: 'Sin turno', openNow: 'abierto', opened: 'Abierto', closed: 'Cerrado',
+    ordersList: 'Órdenes del turno', byShift: 'Por turno', byDay: 'Por día', salesByDay: 'Ventas por día', dailyAvg: 'Promedio por día', daysWithSales: 'días con ventas', bestDay: 'Mejor día', today: 'Hoy', last7: '7 días', last30: '30 días', shift: 'Turno', noShift: 'Sin turno', openNow: 'abierto', opened: 'Abierto', closed: 'Cerrado',
     openShift: 'Abrir turno', openShiftHint: 'Cuenta el efectivo con el que empieza la caja. Todas las ventas quedan dentro de este turno hasta que lo cierres en Reportes.',
     startCash: 'Fondo de caja', openShiftBtn: 'Abrir turno', shiftOpened: 'Turno abierto', shiftClosed: 'Turno cerrado',
     closeShift: 'Cerrar turno', closeShiftBtn: 'Cerrar turno e imprimir', closeShiftHint: 'Cuenta el efectivo que hay en el cajón (billetes y monedas) y escríbelo aquí.',
@@ -52,7 +52,7 @@ const EXTRA = {
     errOnlyWindows: 'Esto solo funciona en la versión de Windows.'
   },
   en: {
-    ordersList: 'Orders this shift', shift: 'Shift', noShift: 'No shift', openNow: 'open', opened: 'Opened', closed: 'Closed',
+    ordersList: 'Orders this shift', byShift: 'By shift', byDay: 'By day', salesByDay: 'Sales by day', dailyAvg: 'Daily average', daysWithSales: 'days with sales', bestDay: 'Best day', today: 'Today', last7: '7 days', last30: '30 days', shift: 'Shift', noShift: 'No shift', openNow: 'open', opened: 'Opened', closed: 'Closed',
     openShift: 'Open shift', openShiftHint: 'Count the cash the drawer starts with. Every sale goes into this shift until you close it in Reports.',
     startCash: 'Starting cash', openShiftBtn: 'Open shift', shiftOpened: 'Shift opened', shiftClosed: 'Shift closed',
     closeShift: 'Close shift', closeShiftBtn: 'Close shift and print', closeShiftHint: 'Count the cash in the drawer (bills and coins) and type it here.',

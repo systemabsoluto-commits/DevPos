@@ -128,3 +128,17 @@ describe('csv', () => {
     expect(linesCsv([order()]).trim().split('\r\n')).toHaveLength(3);
   });
 });
+
+describe('daily summary', async () => {
+  const { byDay } = await import('../src/lib/report.js');
+  const { dayKey } = await import('../src/lib/util.js');
+  it('groups by day, newest first, without voids', () => {
+    const d1 = new Date(2026, 10, 30, 23, 50).getTime(), d2 = new Date(2026, 11, 1, 0, 10).getTime();
+    const rows = byDay([order({ createdAt: d1 }), order({ uuid: 'b', createdAt: d2 }), order({ uuid: 'c', createdAt: d2, voidedAt: 1 })],
+      dayKey);
+    expect(rows.map(r => r.day)).toEqual(['2026-12-01', '2026-11-30']);
+    expect(rows[0].n).toBe(1);
+    expect(rows[0].voids).toBe(1);
+    expect(rows[1].total).toBe(3287);
+  });
+});

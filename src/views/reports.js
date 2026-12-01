@@ -4,7 +4,7 @@ import { S, app, t, ui, main, layer, render, toast, errText, openModal, closeMod
 import { store } from '../store/index.js';
 import { esc, hhmm, dateTime, dayKey, dayStart } from '../lib/util.js';
 import { money, toCents } from '../lib/money.js';
-import { summarize } from '../lib/report.js';
+import { summarize, byDay } from '../lib/report.js';
 import { shiftReportDoc, docHtml } from '../lib/receipt.js';
 import { ordersCsv, linesCsv } from '../lib/csv.js';
 import { askPin } from './pin.js';
@@ -16,10 +16,22 @@ let shifts = [];
 let data = null;            /* {shift, orders, events} del turno seleccionado */
 let voidAsk = null;
 let loading = false;
+let mode = 'shift';          /* 'shift' = por turno, 'day' = por día (solo dueño) */
+let dayOrders = [];
 let expFrom = dayKey(Date.now() - 6 * 864e5), expTo = dayKey(Date.now());
 
 async function load() {
+  if (mode === 'day' && !app.ownerReports) mode = 'shift';  /* al salir de Reportes se vuelve a pedir el PIN */
   loading = true;
+  if (mode === 'day') {
+    try {
+      const os = await store.ordersBetween(dayStart(expFrom), dayStart(expTo) + 864e5 + 3600e3 /* cambio de horario */);
+      dayOrders = os.filter(o => { const k = dayKey(o.createdAt); return k >= expFrom && k <= expTo; });
+    } catch (e) { toast(errText(e), 'error'); dayOrders = []; }
+    loading = false;
+    reportsView.draw();
+    return;
+  }
   try {
     shifts = await store.listShifts(60);
     if (selId == null || !shifts.some(s => s.id === selId)) selId = S.shift ? S.shift.id : shifts[0]?.id ?? null;
@@ -35,8 +47,10 @@ export const reportsView = {
   render() { main().innerHTML = `<section class="view"><div class="page"><div class="wrap"><p class="hint">${t('loading')}</p></div></div></section>`; load(); },
   draw() {
     if (loading || app.view !== 'reports') return;
+    const modes = `<div class="subtabs">${[['shift', t('byShift')], ['day', t('byDay')]].map(([k, l]) => `<button type="button" class="chip" data-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
+    if (mode === 'day') { drawDays(modes); return; }
     const sh = data?.shift;
-    const head = `<div class="ph"><h2>${t('reports')}</h2><div class="phactions">
+    const head = `<div class="ph"><h2>${t('reports')}</h2>${modes}<div class="phactions">
       ${shifts.length ? `<select class="field" id="shiftSel" aria-label="${t('shift')}">${shifts.map(s => `<option value="${s.id}" ${s.id === selId ? 'selected' : ''}>${t('shift')} #${s.id} · ${dateTime(s.openedAt)}${s.closedAt == null ? ' · ' + t('openNow') : ''}</option>`).join('')}</select>` : ''}
       ${sh ? `<button type="button" class="btn warm" data-printrep>${isOpen() ? t('printX') : t('printZ')}</button>` : ''}
       ${isOpen() ? `<button type="button" class="btn danger" data-close-shift>${t('closeShift')}</button>` : ''}</div></div>`;
@@ -75,6 +89,12 @@ export const reportsView = {
       </div>${exp}</div></div></section>`;
   },
   click(e) {
+    const md = e.target.closest('[data-mode]');
+    if (md) {
+      const go = () => { mode = md.dataset.mode; voidAsk = null; reportsView.render(); };
+      if (md.dataset.mode === 'day' && !app.ownerReports) askPin(() => { app.ownerReports = true; go(); }); else go();
+      return;
+    }
     if (e.target.closest('[data-printrep]')) { showReport(); return; }
     if (e.target.closest('[data-close-shift]')) { askPin(openCloseShift); return; }
     const s = e.target.closest('[data-see]'); if (s) { const o = data.orders.find(o => o.uuid === s.dataset.see); if (o) showSlips(o, false); return; }
@@ -89,12 +109,16 @@ export const reportsView = {
       });
       return;
     }
+    const rg = e.target.closest('[data-range]');
+    if (rg) { expTo = dayKey(Date.now()); expFrom = dayKey(Date.now() - +rg.dataset.range * 864e5); reportsView.render(); return; }
     if (e.target.closest('[data-export]')) exportCsv();
   },
   change(e) {
     if (e.target.id === 'shiftSel') { selId = +e.target.value; voidAsk = null; reportsView.render(); }
-    if (e.target.id === 'expFrom') expFrom = e.target.value || expFrom;
-    if (e.target.id === 'expTo') expTo = e.target.value || expTo;
+    if (e.target.id === 'expFrom' || e.target.id === 'expTo') {
+      if (e.target.id === 'expFrom') expFrom = e.target.value || expFrom; else expTo = e.target.value || expTo;
+      if (mode === 'day' && expFrom <= expTo) reportsView.render();
+    }
   }
 };
 
@@ -175,3 +199,38 @@ const closeModal_ = {
     if (hasPrinter()) printShiftReport(r, closed).catch(err => toast(errText(err), 'error'));
   }
 };
+
+/* ---------- ventas por día (vista del dueño) ---------- */
+function drawDays(modes) {
+  const rows = byDay(dayOrders, dayKey);
+  const r = summarize(dayOrders);
+  const max = r.top[0] ? r.top[0][1] : 1;
+  const best = rows.reduce((b, x) => (!b || x.total > b.total ? x : b), null);
+  const fmtDay = k => new Date(dayStart(k)).toLocaleDateString(S.settings.lang, { weekday: 'short', day: 'numeric', month: 'short' });
+  const quick = [['today', 0], ['last7', 6], ['last30', 29]];
+  main().innerHTML = `<section class="view"><div class="page"><div class="wrap">
+    <div class="ph"><h2>${t('reports')}</h2>${modes}</div>
+    <div class="panel exprow">
+      <label class="form" style="display:grid;gap:4px">${t('from')}<input type="date" class="field" id="expFrom" value="${expFrom}"></label>
+      <label class="form" style="display:grid;gap:4px">${t('to')}<input type="date" class="field" id="expTo" value="${expTo}"></label>
+      <div class="subtabs">${quick.map(([k, n]) => `<button type="button" class="chip" data-range="${n}">${t(k)}</button>`).join('')}</div>
+      <button type="button" class="btn" data-export>${t('exportCsv')}</button>
+    </div>
+    <div class="stats num">
+      <div class="stat key"><small>${t('sales')}</small><b>${money(r.total)}</b></div>
+      <div class="stat"><small>${t('cash')}</small><b>${money(r.cash)}</b></div>
+      <div class="stat"><small>${t('card')}</small><b>${money(r.card)}</b></div>
+      <div class="stat"><small>${t('orders')}</small><b>${r.n}</b></div>
+      <div class="stat"><small>${t('avg')}</small><b>${money(r.avg)}</b></div>
+      <div class="stat"><small>${t('taxCol')}</small><b>${money(r.tax)}</b></div>
+      ${r.tips ? `<div class="stat"><small>${t('tips')}</small><b>${money(r.tips)}</b></div>` : ''}
+      <div class="stat"><small>${t('dailyAvg')}</small><b>${money(rows.length ? Math.round(r.total / rows.length) : 0)}</b><div class="hint">${rows.length} ${t('daysWithSales')}</div></div>
+      ${best ? `<div class="stat"><small>${t('bestDay')}</small><b>${money(best.total)}</b><div class="hint">${fmtDay(best.day)}</div></div>` : ''}
+    </div>
+    <div class="split">
+      <div class="panel"><h3>${t('top')}</h3>${r.top.length ? r.top.slice(0, 10).map(([n, q]) => `<div class="bar"><span>${esc(n)}</span><b class="num">${q}</b><div class="track"><div class="fill" style="width:${(q / max * 100).toFixed(1)}%"></div></div></div>`).join('') : `<p class="hint">${t('noOrders')}</p>`}</div>
+      <div class="panel"><h3>${t('salesByDay')}</h3>${rows.length ? `<div class="tblwrap"><table class="num"><thead><tr><th>${t('date')}</th><th style="text-align:right">${t('orders')}</th><th style="text-align:right">${t('cash')}</th><th style="text-align:right">${t('card')}</th><th style="text-align:right">${t('tax')}</th><th style="text-align:right">${t('sales')}</th></tr></thead><tbody>
+        ${rows.map(d => `<tr><td>${fmtDay(d.day)}${d.voids ? ` <span class="pill voided">${d.voids} ${t('voided').toLowerCase()}</span>` : ''}</td><td style="text-align:right">${d.n}</td><td style="text-align:right">${money(d.cash)}</td><td style="text-align:right">${money(d.card)}</td><td style="text-align:right">${money(d.tax)}</td><td style="text-align:right"><b>${money(d.total)}</b></td></tr>`).join('')}
+      </tbody><tfoot><tr><th>${t('total')}</th><th style="text-align:right">${r.n}</th><th style="text-align:right">${money(r.cash)}</th><th style="text-align:right">${money(r.card)}</th><th style="text-align:right">${money(r.tax)}</th><th style="text-align:right">${money(r.total)}</th></tr></tfoot></table></div>` : `<p class="hint">${t('noOrders')}</p>`}</div>
+    </div></div></div></section>`;
+}

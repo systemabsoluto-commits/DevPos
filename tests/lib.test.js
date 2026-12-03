@@ -142,3 +142,24 @@ describe('daily summary', async () => {
     expect(rows[1].total).toBe(3287);
   });
 });
+
+describe('telegram messages', async () => {
+  const { hourlyText, closeText } = await import('../src/lib/telegram.js');
+  const os = [order(), order({ uuid: 'u2', method: 'card', total: 1000, tip: 200, lines: [line('Taco', 1, 1000)] }), order({ uuid: 'u3', voidedAt: 5, total: 999 })];
+  const r = summarize(os, [{ type: 'nosale' }], 10000);
+  const shift = { id: 12, openedAt: new Date(2026, 11, 1, 11, 2).getTime(), closedAt: new Date(2026, 11, 1, 21, 0).getTime(), startCash: 10000, countedCash: 13187 };
+  it('hourly summary has totals, split and best sellers, no blank lines in the middle', () => {
+    const txt = hourlyText(r, shift, settings, tr, new Date(2026, 11, 1, 15, 0).getTime());
+    expect(txt).toContain('#12');
+    expect(txt).toContain('$42.87');
+    expect(txt).toContain('$32.87');
+    expect(txt).toContain('Burrito (2)');
+    expect(txt).not.toMatch(/\n\n\n/);
+  });
+  it('close summary flags a short drawer', () => {
+    const txt = closeText(r, shift, settings, tr);
+    expect(txt).toContain('$132.87');
+    expect(txt).toContain('⚠️ short: $1.00');
+    expect(closeText(r, { ...shift, countedCash: r.expectedCash }, settings, tr)).toContain('✅ exactCount');
+  });
+});

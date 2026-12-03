@@ -8,6 +8,7 @@ import { summarize, byDay } from '../lib/report.js';
 import { shiftReportDoc, docHtml } from '../lib/receipt.js';
 import { ordersCsv, linesCsv } from '../lib/csv.js';
 import { askPin } from './pin.js';
+import { queueClose } from '../telegram.js';
 import { showSlips } from './pay.js';
 import { printShiftReport, hasPrinter } from '../printing.js';
 
@@ -197,6 +198,7 @@ const closeModal_ = {
     render();
     toast(t('shiftClosed'));
     if (hasPrinter()) printShiftReport(r, closed).catch(err => toast(errText(err), 'error'));
+    queueClose(r, closed);
   }
 };
 

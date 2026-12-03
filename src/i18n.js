@@ -6,6 +6,18 @@ export const T = {
 
 const EXTRA = {
   es: {
+    tgCloseTitle: 'Cierre de turno', tgTitle: 'Resumen por Telegram', tgHint: 'El dueño recibe en su celular un resumen de ventas cada hora y el cierre de cada turno. Es gratis y solo necesita internet en el truck.',
+    tgStep1: 'Instala Telegram en el celular del dueño.', tgStep2: 'En Telegram busca @BotFather, escríbele /newbot y ponle un nombre. Te da un código: pégalo aquí abajo.',
+    tgStep3: 'Abre tu bot nuevo en Telegram y mándale cualquier mensaje (por ejemplo "hola").', tgStep4: 'Toca "Conectar" y después "Enviar prueba".',
+    tgToken: 'Código del bot', tgConnect: 'Conectar', tgConnected: 'Conectado con', tgTest: 'Enviar prueba', tgUnlink: 'Desconectar',
+    tgNoChatYet: 'Todavía no encuentro tu chat: mándale un mensaje a tu bot en Telegram y vuelve a tocar Conectar.',
+    tgLinkedTo: 'Conectado con', tgNotLinked: 'Aún no está conectado.', tgEnabled: 'Enviar resúmenes',
+    tgHourly: 'Resumen cada hora', tgHourlyDesc: 'Mientras haya un turno abierto. Si no hubo ventas nuevas, no manda nada.',
+    tgOnClose: 'Resumen al cerrar el turno', tgOnCloseDesc: 'Incluye el efectivo contado y si sobró o faltó. Si no hay internet, se manda cuando vuelva.',
+    tgLastOk: 'Último envío', tgPending: 'pendientes por enviar', tgSent: 'Mensaje enviado',
+    tgTestText: '✅ {name}: el POS quedó conectado. Aquí llegarán los resúmenes de ventas.',
+    errTgBadToken: 'El código del bot no es válido. Cópialo otra vez de @BotFather.', errTgNoChat: 'No encuentro el chat. Mándale un mensaje a tu bot y vuelve a tocar Conectar.',
+    errTgOffline: 'Sin internet: el mensaje se enviará cuando vuelva la conexión.', errTgFailed: 'Telegram no aceptó el mensaje.',
     ordersList: 'Órdenes del turno', byShift: 'Por turno', byDay: 'Por día', salesByDay: 'Ventas por día', dailyAvg: 'Promedio por día', daysWithSales: 'días con ventas', bestDay: 'Mejor día', today: 'Hoy', last7: '7 días', last30: '30 días', shift: 'Turno', noShift: 'Sin turno', openNow: 'abierto', opened: 'Abierto', closed: 'Cerrado',
     openShift: 'Abrir turno', openShiftHint: 'Cuenta el efectivo con el que empieza la caja. Todas las ventas quedan dentro de este turno hasta que lo cierres en Reportes.',
     startCash: 'Fondo de caja', openShiftBtn: 'Abrir turno', shiftOpened: 'Turno abierto', shiftClosed: 'Turno cerrado',
@@ -52,6 +64,18 @@ const EXTRA = {
     errOnlyWindows: 'Esto solo funciona en la versión de Windows.'
   },
   en: {
+    tgCloseTitle: 'Shift closed', tgTitle: 'Telegram summary', tgHint: 'The owner gets a sales summary on their phone every hour and the close of every shift. It is free and only needs internet in the truck.',
+    tgStep1: "Install Telegram on the owner's phone.", tgStep2: 'In Telegram search for @BotFather, send /newbot and give it a name. It gives you a code: paste it below.',
+    tgStep3: 'Open your new bot in Telegram and send it any message (for example "hi").', tgStep4: 'Tap "Connect" and then "Send test".',
+    tgToken: 'Bot code', tgConnect: 'Connect', tgConnected: 'Connected to', tgTest: 'Send test', tgUnlink: 'Disconnect',
+    tgNoChatYet: 'Your chat was not found yet: send a message to your bot in Telegram and tap Connect again.',
+    tgLinkedTo: 'Connected to', tgNotLinked: 'Not connected yet.', tgEnabled: 'Send summaries',
+    tgHourly: 'Hourly summary', tgHourlyDesc: 'While a shift is open. If there were no new sales, nothing is sent.',
+    tgOnClose: 'Summary when the shift closes', tgOnCloseDesc: 'Includes the counted cash and whether it was over or short. Without internet, it is sent when the connection is back.',
+    tgLastOk: 'Last sent', tgPending: 'waiting to send', tgSent: 'Message sent',
+    tgTestText: '✅ {name}: the POS is connected. Sales summaries will arrive here.',
+    errTgBadToken: 'The bot code is not valid. Copy it again from @BotFather.', errTgNoChat: 'Chat not found. Send a message to your bot and tap Connect again.',
+    errTgOffline: 'No internet: the message will be sent when the connection is back.', errTgFailed: 'Telegram did not accept the message.',
     ordersList: 'Orders this shift', byShift: 'By shift', byDay: 'By day', salesByDay: 'Sales by day', dailyAvg: 'Daily average', daysWithSales: 'days with sales', bestDay: 'Best day', today: 'Today', last7: '7 days', last30: '30 days', shift: 'Shift', noShift: 'No shift', openNow: 'open', opened: 'Opened', closed: 'Closed',
     openShift: 'Open shift', openShiftHint: 'Count the cash the drawer starts with. Every sale goes into this shift until you close it in Reports.',
     startCash: 'Starting cash', openShiftBtn: 'Open shift', shiftOpened: 'Shift opened', shiftClosed: 'Shift closed',

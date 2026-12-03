@@ -7,6 +7,7 @@ import { testDoc, docHtml } from '../lib/receipt.js';
 import { seedCatalog } from '../data/seed.js';
 import { askPin } from './pin.js';
 import { printTest, openDrawer, hasPrinter } from '../printing.js';
+import { tgStatus, tgSendNow, tick, pendingCount } from '../telegram.js';
 
 let resetAsk = false;
 let printers = null;        /* lista de impresoras de Windows (se carga al entrar) */
@@ -77,6 +78,8 @@ export const settingsView = {
       <p class="hint" style="margin:0">${t('lastBackup')}: ${lastBackup ? dateTime(lastBackup.modifiedAt) : '—'}${dataDir ? `<br>${t('dataFolder')}: <code>${esc(dataDir)}</code>` : ''}</p>
     </div>
 
+    ${telegramPanel(s.telegram)}
+
     <div class="panel form">
       <h3>${t('systemTitle')}</h3>
       <label class="toggle"><span><b>${t('kioskOpt')}</b><span class="hint">${t('kioskDesc')}</span></span><input type="checkbox" id="skiosk" ${s.kiosk ? 'checked' : ''}></label>
@@ -123,10 +126,39 @@ export const settingsView = {
     if (e.target.closest('#sreset')) { resetAsk = true; settingsView.render(true); return; }
     if (e.target.closest('#sresetno')) { resetAsk = false; settingsView.render(true); return; }
     if (e.target.closest('#sresetyes')) { S.catalog = seedCatalog(); resetAsk = false; if (await saveCatalog()) toast(t('saved')); settingsView.render(true); return; }
-    if (e.target.closest('#squit')) { askPin(() => store.quit()); }
+    if (e.target.closest('#squit')) { askPin(() => store.quit()); return; }
+    if (e.target.closest('#tgsave')) {
+      const v = document.getElementById('tgtoken').value.trim();
+      if (v && v !== s.telegram.token) { s.telegram.token = v; s.telegram.chatId = ''; s.telegram.chatName = ''; }
+      if (await saveSettings()) toast(t('saved'));
+      settingsView.render(true); return;
+    }
+    if (e.target.closest('#tgconnect')) {
+      const v = document.getElementById('tgtoken').value.trim();
+      if (v) s.telegram.token = v;
+      try {
+        const chat = await store.telegramFindChat(s.telegram.token);
+        if (!chat) { toast(t('tgNoChatYet'), 'error'); await saveSettings(); settingsView.render(true); return; }
+        Object.assign(s.telegram, { chatId: chat.id, chatName: chat.name, enabled: true });
+        await saveSettings();
+        toast(t('tgConnected') + ' ' + chat.name);
+      } catch (err) { toast(errText(err), 'error'); }
+      settingsView.render(true); return;
+    }
+    if (e.target.closest('#tgtest')) {
+      try { await tgSendNow(t('tgTestText').replace('{name}', s.name)); toast(t('tgSent')); } catch (err) { toast(errText(err), 'error'); }
+      settingsView.render(true); return;
+    }
+    if (e.target.closest('#tgunlink')) {
+      Object.assign(s.telegram, { enabled: false, chatId: '', chatName: '' });
+      if (await saveSettings()) toast(t('saved'));
+      settingsView.render(true);
+    }
   },
   async change(e) {
     const s = S.settings, p = s.printer;
+    const tg = e.target.dataset?.tg;
+    if (tg) { s.telegram[tg] = e.target.checked; if (await saveSettings()) toast(t('saved')); if (tg === 'enabled' && e.target.checked) tick(true); return; }
     const flag = e.target.dataset?.flag;
     if (flag) { s[flag] = e.target.checked; if (await saveSettings()) toast(t('saved')); return; }
     if (e.target.id === 'pmode') { p.mode = e.target.value; await saveSettings(); settingsView.render(true); return; }
@@ -161,4 +193,31 @@ function showTest() {
   };
   openModal(m);
   if (hasPrinter()) printTest().then(() => { ui.testResult = t('printedOk'); m.draw(); }, err => { ui.testResult = errText(err); m.draw(); });
+}
+
+function telegramPanel(g) {
+  const linked = !!g.chatId;
+  const pend = pendingCount();
+  return `<div class="panel form">
+      <h3>${t('tgTitle')}</h3>
+      <p class="hint" style="margin:0">${t('tgHint')}</p>
+      <ol class="steps">
+        <li>${t('tgStep1')}</li>
+        <li>${t('tgStep2')}</li>
+        <li>${t('tgStep3')}</li>
+        <li>${t('tgStep4')}</li>
+      </ol>
+      <label>${t('tgToken')}<input class="field" id="tgtoken" type="password" value="${esc(g.token)}" placeholder="123456789:AAH…" autocomplete="off" spellcheck="false"></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="tgsave">${t('save')}</button>
+        <button type="button" class="btn warm" id="tgconnect" ${g.token ? '' : 'disabled'}>${t('tgConnect')}</button>
+        ${linked ? `<button type="button" class="btn" id="tgtest">${t('tgTest')}</button><button type="button" class="btn danger" id="tgunlink">${t('tgUnlink')}</button>` : ''}
+      </div>
+      ${linked ? `<p class="pstatus ok">${t('tgLinkedTo')} ${esc(g.chatName || g.chatId)}</p>` : `<p class="hint" style="margin:0">${t('tgNotLinked')}</p>`}
+      ${linked ? `
+      <label class="toggle"><span><b>${t('tgEnabled')}</b></span><input type="checkbox" data-tg="enabled" ${g.enabled ? 'checked' : ''}></label>
+      <label class="toggle"><span><b>${t('tgHourly')}</b><span class="hint">${t('tgHourlyDesc')}</span></span><input type="checkbox" data-tg="hourly" ${g.hourly ? 'checked' : ''}></label>
+      <label class="toggle"><span><b>${t('tgOnClose')}</b><span class="hint">${t('tgOnCloseDesc')}</span></span><input type="checkbox" data-tg="onClose" ${g.onClose ? 'checked' : ''}></label>
+      <p class="hint" style="margin:0">${t('tgLastOk')}: ${tgStatus.lastOk ? dateTime(tgStatus.lastOk) : '—'}${pend ? ` · ${t('tgPending')}: ${pend}` : ''}${tgStatus.lastError ? `<br><span style="color:var(--danger)">${esc(tgStatus.lastError)}</span>` : ''}</p>` : ''}
+    </div>`;
 }

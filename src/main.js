@@ -17,11 +17,13 @@ import { reportsView } from './views/reports.js';
 import { menuView } from './views/menu.js';
 import { settingsView } from './views/settings.js';
 import { askPin } from './views/pin.js';
+import { startTelegram } from './telegram.js';
 
 function mergeSettings(saved) {
   const d = defaultSettings();
   const s = { ...d, ...(saved || {}) };
   s.printer = { ...d.printer, ...(saved?.printer || {}) };
+  s.telegram = { ...d.telegram, ...(saved?.telegram || {}) };
   return s;
 }
 
@@ -56,6 +58,7 @@ async function boot() {
   render();
 
   if (S.settings.kiosk) store.setFullscreen(true).catch(() => {});
+  startTelegram(kv.tgState);
   /* En Windows la ventana no se cierra sin el PIN del dueño (evita cerrar el POS por accidente). */
   store.onCloseRequested(() => askPin(() => store.quit()));
 }

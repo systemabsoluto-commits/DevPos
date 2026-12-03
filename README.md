@@ -11,6 +11,7 @@ Punto de venta para el food truck Los 2 Tapatios (Ponca City, OK). Es una app de
 - **Reportes:** ventas por turno, efectivo esperado en caja, anulaciones con motivo, productos más vendidos, corte parcial (X) y exportación a CSV para el contador.
 - **PIN del dueño** (`1234` de fábrica; cámbialo en Ajustes): protege menú, ajustes, anulaciones, abrir el cajón, descuentos, cierre de turno y salir del programa. Después de 5 intentos fallidos se bloquea 30 segundos.
 - **Respaldos automáticos** al abrir el programa (una vez al día) y al cerrar cada turno, con copia opcional a una memoria USB u OneDrive.
+- **Resumen por Telegram** (gratis): el dueño recibe en su celular las ventas cada hora mientras hay turno abierto, y el cierre de cada turno con el efectivo contado. Si no hay internet, el cierre se manda cuando vuelve. Se configura en *Ajustes → Resumen por Telegram* con un bot creado en @BotFather.
 - **Modo kiosko:** pantalla completa, arranque con Windows, y la ventana no se puede cerrar sin el PIN.
 
 ## Tecnología
@@ -38,6 +39,7 @@ src-tauri/src/
   db.rs              SQLite: esquema, turnos, órdenes, validaciones (con pruebas)
   printer.rs         impresión RAW en Windows / red
   backup.rs          respaldos con VACUUM INTO
+  telegram.rs        envío de resúmenes al bot de Telegram
   lib.rs             comandos que llama la interfaz, modo kiosko
 prototype/index.html prototipo original de un solo archivo (referencia)
 ```
@@ -67,6 +69,7 @@ El instalador lo compila GitHub Actions (`.github/workflows/windows.yml`) en cad
    - En **Impresora**, elige *Impresora de Windows (USB)* y selecciona la Rongta.
    - Pulsa **Prueba de impresión**. Si los acentos salen como símbolos raros, deja *Sin acentos*. Pulsa **Probar cajón**.
    - En **Respaldos**, pon la letra de una memoria USB (por ejemplo `E:\DevPos-respaldos`) si quieres una segunda copia.
+   - En **Resumen por Telegram**, sigue los 4 pasos con el celular del dueño y toca *Enviar prueba*.
    - En **Sistema**, activa *Pantalla completa* y *Abrir el POS al encender*.
 4. En **Menú → Precios**, captura los precios.
 5. En **Ordenar**, abre el turno con el fondo de caja.

@@ -14,6 +14,18 @@ function tx(fn) { const db = read(); const r = fn(db); write(db); return r; }
 const fail = code => { const e = new Error(code); e.code = code; throw e; };
 const openShiftOf = db => db.shifts.find(s => s.closedAt == null) || null;
 
+async function tg(token, method, body) {
+  if (!token || !token.includes(':')) fail('TG_BAD_TOKEN');
+  let res;
+  try {
+    /* Formulario simple (sin JSON) para que el navegador no haga la verificación CORS previa. */
+    res = await fetch(`https://api.telegram.org/bot${token.trim()}/${method}`, { method: 'POST', body: new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)])) });
+  } catch (e) { fail('TG_OFFLINE'); }
+  const v = await res.json().catch(() => ({}));
+  if (!v.ok) fail(res.status === 401 || res.status === 404 ? 'TG_BAD_TOKEN' : /chat not found|blocked/.test(v.description || '') ? 'TG_NO_CHAT' : 'TG_FAILED');
+  return v.result;
+}
+
 export const webStore = {
   kind: 'web',
   async bootstrap() {
@@ -82,6 +94,16 @@ export const webStore = {
   async lastBackup() { return null; },
   async listPrinters() { return []; },
   async printRaw() { fail('NO_PRINTER_IN_BROWSER'); },
+  /* En el navegador se llama directo a la API de Telegram (solo para probar). */
+  async telegramSend(token, chatId, text) { await tg(token, 'sendMessage', { chat_id: chatId, text, disable_web_page_preview: true }); },
+  async telegramFindChat(token) {
+    const ups = await tg(token, 'getUpdates', { limit: 100 });
+    for (const u of ups.slice().reverse()) {
+      const c = (u.message || u.edited_message || u.channel_post || u.my_chat_member || {}).chat;
+      if (c) return { id: String(c.id), name: c.title || [c.first_name, c.last_name].filter(Boolean).join(' ') || c.username || '' };
+    }
+    return null;
+  },
   async saveExport(name, content) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));

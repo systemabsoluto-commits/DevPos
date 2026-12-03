@@ -1,6 +1,7 @@
 mod backup;
 mod db;
 mod printer;
+mod telegram;
 
 use db::Res;
 use rusqlite::Connection;
@@ -138,6 +139,20 @@ async fn print_raw(target: printer::Target, bytes: Vec<u8>) -> Res<()> {
 }
 
 #[tauri::command]
+async fn telegram_send(token: String, chat_id: String, text: String) -> Res<()> {
+    tauri::async_runtime::spawn_blocking(move || telegram::send(&token, &chat_id, &text))
+        .await
+        .map_err(|e| format!("TG_FAILED: {e}"))?
+}
+
+#[tauri::command]
+async fn telegram_find_chat(token: String) -> Res<Option<telegram::Chat>> {
+    tauri::async_runtime::spawn_blocking(move || telegram::find_chat(&token))
+        .await
+        .map_err(|e| format!("TG_FAILED: {e}"))?
+}
+
+#[tauri::command]
 fn save_export(app: AppHandle, name: String, content: String) -> Res<String> {
     let safe: String = name
         .chars()
@@ -242,6 +257,8 @@ pub fn run() {
             data_dir,
             list_printers,
             print_raw,
+            telegram_send,
+            telegram_find_chat,
             save_export,
             get_autostart,
             set_autostart,

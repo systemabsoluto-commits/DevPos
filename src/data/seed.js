@@ -47,5 +47,6 @@ export const defaultSettings = () => ({
   pin: '1234', tipsOn: false, discOn: false,
   printer: { mode: 'none', name: '', host: '', port: 9100, codepage: 'ascii' },
   printReceipt: true, printKitchen: true, drawerOnCash: true,
-  kiosk: false, backupDir: ''
+  kiosk: false, backupDir: '',
+  telegram: { enabled: false, token: '', chatId: '', chatName: '', hourly: true, onClose: true }
 });

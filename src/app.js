@@ -35,7 +35,8 @@ export function errText(e) {
   const known = {
     SHIFT_CLOSED: 'errShiftClosed', SHIFT_ALREADY_OPEN: 'errShiftOpen', NO_PRINTER: 'errNoPrinter',
     NO_PRINTER_IN_BROWSER: 'errBrowserPrint', PRINTER_NOT_FOUND: 'errPrinterNotFound', PRINTER_OFFLINE: 'errPrinterOffline',
-    PRINT_FAILED: 'errPrintFailed', INVALID_ORDER: 'errInvalidOrder', ONLY_ON_WINDOWS: 'errOnlyWindows'
+    PRINT_FAILED: 'errPrintFailed', INVALID_ORDER: 'errInvalidOrder', ONLY_ON_WINDOWS: 'errOnlyWindows',
+    TG_BAD_TOKEN: 'errTgBadToken', TG_NO_CHAT: 'errTgNoChat', TG_OFFLINE: 'errTgOffline', TG_FAILED: 'errTgFailed'
   };
   const base = known[code] ? t(known[code]) : t('errGeneric');
   const detail = String(e?.message || e || '').replace(/^[A-Z_]+:\s*/, '');
